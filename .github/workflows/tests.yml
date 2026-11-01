@@ -27,6 +27,12 @@ jobs:
           pip install -r requirements.txt
         working-directory: backend
 
-      - name: Run pytest
-        run: pytest -v
+      - name: Verify backend imports
+        run: |
+          python -c "import app; print('App package found')"
         working-directory: backend
+
+      - name: Run tests
+        run: python -m pytest -v
+        working-directory: backend
+
