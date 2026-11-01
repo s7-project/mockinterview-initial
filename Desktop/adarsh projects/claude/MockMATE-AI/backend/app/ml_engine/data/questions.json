@@ -1,0 +1,92 @@
+{
+  "Python": [
+    {"d":"easy","t":"Lists vs tuples","q":"What is the difference between a list and a tuple in Python?","k":["list","tuple","mutable|mutability|modify|change","immutable|cannot be changed|unchangeable","square brackets|[]","parentheses|()","hashable|dictionary key|dict key","faster|performance|memory"]},
+    {"d":"easy","t":"Dictionaries","q":"Explain what a dictionary is in Python and how it stores data.","k":["key","value","hash|hashing|hash table","unique","lookup|constant time|o(1)","mutable","curly braces|{}"]},
+    {"d":"easy","t":"Equality vs identity","q":"What is the difference between '==' and 'is' in Python?","k":["equality|equal|value","identity|same object|memory|id()","object","none","reference"]},
+    {"d":"medium","t":"Decorators","q":"Explain how decorators work in Python.","k":["function","wrap|wrapper","another function|takes a function|higher order","@|syntax|decorator syntax","modify|extend|add behaviour|behavior","closure","functools.wraps|wraps|metadata"]},
+    {"d":"medium","t":"Generators","q":"What is the difference between a generator and a regular function?","k":["yield","lazy|on demand|one at a time","iterator|iterable|next","memory","state|pause|resume","return"]},
+    {"d":"medium","t":"Function arguments","q":"Explain *args and **kwargs in Python.","k":["positional","keyword","tuple","dictionary|dict","variable number|arbitrary|any number","unpack|unpacking","function"]},
+    {"d":"hard","t":"GIL and concurrency","q":"Explain Python's Global Interpreter Lock (GIL) and its impact on multithreading.","k":["gil|global interpreter lock","one thread|single thread|only one","bytecode","cpython","cpu bound","io bound|i/o","multiprocessing|processes","reference count|thread safe|memory management"]},
+    {"d":"hard","t":"Memory management","q":"How does Python manage memory, including garbage collection?","k":["reference count|reference counting","garbage collector|garbage collection|gc","cycle|cyclic|circular","heap","private heap|memory manager","generation|generational","del|deallocate|freed"]}
+  ],
+  "Java": [
+    {"d":"easy","t":"Java platform","q":"What is the difference between JDK, JRE and JVM?","k":["jvm|java virtual machine","jre|runtime environment","jdk|development kit","bytecode","compiler|javac","platform independent|write once","execute|run"]},
+    {"d":"easy","t":"Abstraction","q":"What is the difference between an abstract class and an interface in Java?","k":["abstract method","implement","extend","multiple inheritance|multiple interfaces","constructor","default method|java 8","instance variable|fields|state","cannot be instantiated|cannot instantiate"]},
+    {"d":"easy","t":"Equality","q":"What is the difference between '==' and equals() in Java?","k":["reference|memory address|same object","equals","content|value","string","override|overridden|hashcode","operator"]},
+    {"d":"medium","t":"Collections internals","q":"Explain how HashMap works internally in Java.","k":["hash|hashcode","bucket","index","collision","linked list|chaining","tree|treeify|red black","load factor|resize|rehash","equals","key"]},
+    {"d":"medium","t":"Exception handling","q":"What is the difference between checked and unchecked exceptions in Java?","k":["checked","unchecked","compile time","runtime|run time","runtimeexception|runtime exception","throws|try|catch|handle","ioexception|sqlexception|nullpointerexception"]},
+    {"d":"medium","t":"String handling","q":"What are the differences between String, StringBuilder and StringBuffer?","k":["immutable","mutable","thread safe|synchronized","performance|faster|efficient","string pool|pool","concatenat|append"]},
+    {"d":"hard","t":"JVM memory","q":"Explain how garbage collection works in the JVM.","k":["heap","young generation|young gen|eden","old generation|tenured|old gen","mark|sweep|mark and sweep","unreachable|no references|reachable","minor gc|major gc|full gc","g1|cms|parallel","finalize|system.gc"]},
+    {"d":"hard","t":"Java concurrency","q":"What is the Java Memory Model and how do volatile and synchronized relate to it?","k":["visibility","happens before","volatile","synchronized","atomic|atomicity","cache|main memory|thread","reordering|ordering","lock|monitor"]}
+  ],
+  "C": [
+    {"d":"easy","t":"Pointers","q":"What is a pointer in C and how is it declared?","k":["address","variable","asterisk|*","dereference|dereferencing","memory","null","&|address of"]},
+    {"d":"easy","t":"Structures and unions","q":"What is the difference between a structure and a union in C?","k":["struct","union","memory","share|shared|same memory|same location","largest member|size of the largest","members","one member at a time|only one"]},
+    {"d":"easy","t":"Parameter passing","q":"What is the difference between call by value and call by reference in C?","k":["copy","original","pointer","address","value","modify|change","function"]},
+    {"d":"medium","t":"Dynamic memory","q":"Explain malloc, calloc, realloc and free in C.","k":["heap","dynamic","malloc","calloc","realloc","free","initialize|initialise|zero","memory leak|leak","size"]},
+    {"d":"medium","t":"Dangling pointers","q":"What is a dangling pointer and how can you avoid it?","k":["freed|free|deallocated","pointer","invalid|undefined behavior|undefined behaviour","null","set to null|assign null","memory","scope|local variable"]},
+    {"d":"medium","t":"Arrays and pointers","q":"What is the difference between arrays and pointers in C?","k":["array","pointer","contiguous|continuous","base address|first element","sizeof","decay","index|subscript|arithmetic"]},
+    {"d":"hard","t":"Memory layout","q":"Explain the memory layout of a C program.","k":["text|code segment","data segment|initialized data","bss|uninitialized|uninitialised","heap","stack","grows","local variables|function calls|stack frame","dynamic"]},
+    {"d":"hard","t":"volatile keyword","q":"What is the volatile keyword in C and when should it be used?","k":["compiler","optimi","hardware|memory mapped|register","interrupt|signal handler","re read|reread|every time|each access|read from memory","thread|atomic","cache|caching"]}
+  ],
+  "C++": [
+    {"d":"easy","t":"C vs C++","q":"What is the difference between C and C++?","k":["object oriented|oop","class","procedural","inheritance|polymorphism","encapsulation","stl|standard template library","new|delete","namespace|reference|templates"]},
+    {"d":"easy","t":"References vs pointers","q":"What is the difference between a reference and a pointer in C++?","k":["alias","null","reassign|reseat|rebind|cannot be changed","initialize|initialised","address","dereference|*","&"]},
+    {"d":"easy","t":"Constructors and destructors","q":"What are constructors and destructors in C++?","k":["constructor","destructor","object","initialize|initialise|initialization","created|creation","destroy|destroyed|cleanup|clean up|release","automatically|automatic","~|tilde"]},
+    {"d":"medium","t":"Virtual functions","q":"Explain virtual functions and polymorphism in C++.","k":["virtual","base class|base","derived class|derived","override","runtime|run time","vtable|v table|virtual table","pointer|reference","late binding|dynamic binding"]},
+    {"d":"medium","t":"Copy semantics","q":"What is the difference between a shallow copy and a deep copy?","k":["shallow","deep","pointer","copy constructor","same memory|share|shared","dynamic|heap","separate|new copy|own copy","dangling|double free|double delete"]},
+    {"d":"medium","t":"Templates","q":"Explain templates in C++.","k":["generic","type","function template|class template","compile time","template","parameter","reuse|code reuse","instantiat"]},
+    {"d":"hard","t":"RAII and smart pointers","q":"Explain RAII and smart pointers in C++.","k":["raii|resource acquisition is initialization","destructor","unique_ptr|unique ptr","shared_ptr|shared ptr","weak_ptr|weak ptr","ownership","leak","reference count|reference counting","scope"]},
+    {"d":"hard","t":"Move semantics","q":"What is move semantics in C++ and why is it useful?","k":["rvalue|r value","std::move|move","move constructor","copy","avoid|eliminate|unnecessary","resource|ownership|transfer","&&","performance|efficient"]}
+  ],
+  "SQL": [
+    {"d":"easy","t":"WHERE vs HAVING","q":"What is the difference between WHERE and HAVING clauses in SQL?","k":["where","having","group by|grouping|group","aggregate|aggregation|count|sum","before|after","filter","rows","groups"]},
+    {"d":"easy","t":"Joins","q":"What is the difference between INNER JOIN and LEFT JOIN?","k":["inner","left","matching|match","all rows|all records|every row","null","left table","right table"]},
+    {"d":"easy","t":"DELETE, TRUNCATE, DROP","q":"What is the difference between DELETE, TRUNCATE and DROP?","k":["delete","truncate","drop","rollback|undo","where","structure|table definition|schema","dml|ddl","rows|data"]},
+    {"d":"medium","t":"Keys","q":"What is a primary key and how is it different from a unique key?","k":["primary key","unique","null","one|only one|single","multiple|more than one","identify|identif","index|clustered","duplicate"]},
+    {"d":"medium","t":"Indexes","q":"What are indexes in SQL and how do they improve performance?","k":["index","faster|speed|performance","search|lookup|query","b tree|tree","slow|overhead|cost","insert|update|write","column","full table scan|scan"]},
+    {"d":"medium","t":"GROUP BY","q":"Explain GROUP BY in SQL with an example.","k":["group by|group","aggregate|aggregation","count|sum|avg|max|min","column","select","having","rows","summary|summar"]},
+    {"d":"hard","t":"Window functions","q":"What are window functions in SQL?","k":["over","partition by|partition","order by","row_number|rank|dense_rank","rows|row","aggregate|aggregation","without collapsing|without grouping|not collapse|keep","running total|moving"]},
+    {"d":"hard","t":"Query optimization","q":"Explain query optimization techniques in SQL.","k":["index","explain|execution plan|query plan","select *|avoid select","join","where|filter","subquer","statistics","normaliz|denormaliz"]}
+  ],
+  "DBMS": [
+    {"d":"easy","t":"DBMS basics","q":"What is a DBMS and what are its advantages over a file system?","k":["database","management system|software","data redundancy|redundancy","consistency|integrity","security","concurrent|concurrency|multiple users","backup|recovery","query|sql"]},
+    {"d":"easy","t":"Normalization","q":"What is normalization and why is it needed?","k":["redundancy","anomal","insert|update|delete","1nf|2nf|3nf|normal form","table|tables","dependency|dependencies","integrity|consistency","split|divid|decompos"]},
+    {"d":"easy","t":"Keys","q":"What are primary key, foreign key and candidate key?","k":["primary key","foreign key","candidate key","unique","reference|refer","table","null","identify|identif"]},
+    {"d":"medium","t":"ACID properties","q":"Explain the ACID properties of transactions.","k":["atomicity|atomic","consistency|consistent","isolation|isolated","durability|durable","transaction","commit","rollback","all or nothing"]},
+    {"d":"medium","t":"Indexing","q":"What is the difference between clustered and non-clustered indexes?","k":["clustered","non clustered|nonclustered","physical|sorted|order","pointer|logical","one per table|only one|single","multiple","leaf","key"]},
+    {"d":"medium","t":"Normal forms","q":"Explain 1NF, 2NF and 3NF.","k":["atomic|single value","partial dependency|partial","transitive dependency|transitive","primary key","1nf","2nf","3nf","non key"]},
+    {"d":"hard","t":"Isolation levels","q":"Explain concurrency control and the different transaction isolation levels.","k":["isolation","read uncommitted","read committed","repeatable read","serializable","dirty read","phantom","lock|locking|mvcc","non repeatable|nonrepeatable"]},
+    {"d":"hard","t":"Deadlocks","q":"What is a deadlock in a DBMS and how can it be handled?","k":["deadlock","wait|waiting","lock","circular|cycle","prevention|prevent","detection|detect|wait for graph","timeout","rollback|abort|victim"]}
+  ],
+  "OOP": [
+    {"d":"easy","t":"Four pillars of OOP","q":"What are the four pillars of object-oriented programming?","k":["encapsulation","abstraction","inheritance","polymorphism","class","object","data hiding|hide"]},
+    {"d":"easy","t":"Classes and objects","q":"What is the difference between a class and an object?","k":["blueprint|template","instance","attributes|properties|fields","methods|behavior|behaviour","memory","class","object"]},
+    {"d":"easy","t":"Encapsulation","q":"What is encapsulation in OOP?","k":["wrap|bundl","data","methods","access modifier|private|public|access specifier","hide|hiding","getter|setter","control|protect"]},
+    {"d":"medium","t":"Overloading vs overriding","q":"Explain method overloading and method overriding.","k":["overloading","overriding","same name","parameter|signature","compile time","runtime|run time","inheritance|subclass|child class","polymorphism"]},
+    {"d":"medium","t":"Abstraction vs encapsulation","q":"What is the difference between abstraction and encapsulation?","k":["abstraction","encapsulation","hide","implementation","interface|essential|what","how|details","access modifier|private","design|implementation level"]},
+    {"d":"medium","t":"Composition vs inheritance","q":"Explain the difference between composition and inheritance.","k":["is a","has a","inheritance","composition","coupling|tight|loose","reuse","flexib","favor|prefer"]},
+    {"d":"hard","t":"SOLID principles","q":"Explain the SOLID principles.","k":["single responsibility","open closed|open/closed","liskov","interface segregation","dependency inversion","solid","maintain","extend"]},
+    {"d":"hard","t":"Diamond problem","q":"What is the diamond problem and how do languages deal with it?","k":["multiple inheritance","ambiguity|ambiguous","base class","two|both","virtual inheritance|virtual","interface","method resolution order|mro","java|python|c++"]}
+  ],
+  "Data Structures and Algorithms": [
+    {"d":"easy","t":"Arrays vs linked lists","q":"What is the difference between an array and a linked list?","k":["contiguous|continuous","pointer|node|reference","index|random access","insertion|deletion|insert|delete","size|dynamic|fixed","o(1)","o(n)","memory"]},
+    {"d":"easy","t":"Stacks and queues","q":"What is the difference between a stack and a queue?","k":["lifo|last in first out","fifo|first in first out","push","pop","enqueue","dequeue","top|front|rear"]},
+    {"d":"easy","t":"Binary search","q":"Explain binary search and its time complexity.","k":["sorted","middle|mid","half|halv|divide","o(log n)|log n|logarithmic","compare","left|right","linear search|o(n)"]},
+    {"d":"medium","t":"Sorting algorithms","q":"Compare quicksort and mergesort.","k":["pivot","divide and conquer|divide","merge","o(n log n)|n log n","worst case","o(n^2)|o(n2)|n squared|quadratic","stable","in place|extra space|auxiliary"]},
+    {"d":"medium","t":"Hash tables","q":"What is a hash table and how are collisions handled?","k":["hash function|hash","key","index|bucket","collision","chaining|linked list","open addressing|probing","o(1)","load factor"]},
+    {"d":"medium","t":"Graph traversal","q":"Explain BFS and DFS and when to use each.","k":["bfs|breadth","dfs|depth","queue","stack|recursion","level|shortest path","backtrack|deep","graph|tree","visited"]},
+    {"d":"hard","t":"Dynamic programming","q":"Explain dynamic programming with an example.","k":["overlapping subproblems|overlapping","optimal substructure","memoization|memoisation|memo","tabulation|bottom up","recursion","fibonacci|knapsack|longest","time complexity|exponential|polynomial","cache|store"]},
+    {"d":"hard","t":"Shortest paths","q":"Explain Dijkstra's algorithm and its time complexity.","k":["shortest path","weighted","priority queue|min heap|heap","non negative|nonnegative|no negative","distance","relax","greedy","o(e log v)|e log v"]}
+  ],
+  "General Technical": [
+    {"d":"easy","t":"Web fundamentals","q":"What happens when you type a URL into a browser and press Enter?","k":["dns","ip address|ip","tcp|connection","http|https","server","request","response","render|browser|html"]},
+    {"d":"easy","t":"Compilers and interpreters","q":"What is the difference between a compiler and an interpreter?","k":["compiler","interpreter","machine code|bytecode","line by line","entire|whole|complete","faster|speed","error","translate"]},
+    {"d":"easy","t":"Version control","q":"What is version control and why is Git widely used?","k":["track|history","changes","branch","commit","collaborat|team","merge","repository|repo","revert|rollback|undo"]},
+    {"d":"medium","t":"Processes and threads","q":"Explain the difference between a process and a thread.","k":["process","thread","memory","share|shared","address space","lightweight","context switch","concurrent|concurrency|parallel"]},
+    {"d":"medium","t":"REST APIs","q":"What is REST and what are the common HTTP methods?","k":["rest|representational","get","post","put","delete","stateless","resource","url|endpoint|uri","status code|200|404"]},
+    {"d":"medium","t":"Authentication vs authorization","q":"What is the difference between authentication and authorization?","k":["authentication","authorization|authorisation","identity|who you are|verify","permission|access|what you can","password|token|jwt","role","login"]},
+    {"d":"hard","t":"System design","q":"How would you design a URL shortener?","k":["hash|encode|base62|base 62","database|storage|key value","unique|id","redirect","cache","scal","collision","load balanc|replicat|expiry|analytics"]},
+    {"d":"hard","t":"Distributed systems","q":"Explain the CAP theorem.","k":["consistency","availability","partition tolerance|partition","two|only two|any two|trade off|tradeoff","distributed","network partition|network failure","cp|ap","node"]}
+  ]
+}
