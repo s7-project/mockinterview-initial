@@ -64,3 +64,4 @@ Without it, `/api/meta` reports `stt_available: false`, the UI explains audio ca
 
 ## Security notes
 Passwords are bcrypt-hashed; JWTs are signed with `SECRET_KEY` (server-side only, never in the frontend). The token is kept in `localStorage` for simplicity, which is exposed to any XSS bug – move to an httpOnly cookie for production. Interviews are scoped to their owner, answers can't be resubmitted, and uploads are size/type-limited. There is no rate limiting or email verification yet.
+
