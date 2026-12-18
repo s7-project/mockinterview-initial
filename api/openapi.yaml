@@ -1,0 +1,776 @@
+openapi: 3.0.3
+
+# MockMATE public REST API (served by the Go backend).
+#
+# This file is the source of truth for the wire contract the frontend and any
+# future clients build against. The ML engine has its own spec:
+# ml-engine.openapi.yaml (internal service contract).
+info:
+  title: MockMATE API
+  version: 1.0.0
+  description: |
+    MockMATE is a technical mock-interview platform. Users register, start an
+    interview for a category and difficulty, answer five questions one at a
+    time (typed or spoken), and receive a scored report with strengths,
+    weaknesses and study recommendations.
+
+    ## Conventions
+
+    * All endpoints live under `/api/v1` - future breaking changes will be
+      introduced under `/api/v2`, never by mutating v1.
+    * All timestamps are UTC RFC 3339 strings (`2026-01-15T09:30:00Z`).
+    * Every error uses the same envelope:
+      `{"error": {"code": "...", "message": "...", "details": [...]}}` where
+      `code` is a stable, machine-readable string and `message` is safe to
+      show to users. `details` (optional) lists per-field validation errors.
+    * Reference answer concepts are never sent to the client while an
+      interview is in progress.
+    * Protected endpoints require `Authorization: Bearer <jwt>` (HS256, TTL
+      120 minutes by default).
+
+  license:
+    name: MIT
+
+servers:
+  - url: http://localhost:8080
+    description: Local development (Go backend)
+  - url: /
+    description: Same-origin deployments (behind the frontend nginx proxy)
+
+tags:
+  - name: service
+    description: Health and liveness
+  - name: auth
+    description: Registration, login, current user
+  - name: interviews
+    description: The interview lifecycle
+
+security:
+  - bearerAuth: []
+
+paths:
+  /healthz:
+    get:
+      tags: [service]
+      summary: Liveness and dependency report
+      description: Always public. Reports the API itself plus its database and
+        ML engine dependencies. Returns 503 only when the API's own database is
+        unreachable - an unreachable ML engine degrades features but does not
+        kill the process.
+      security: []
+      responses:
+        "200":
+          description: Service is up
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+              example:
+                status: ok
+                version: 1.0.0
+                database: ok
+                ml_engine: ok
+        "503":
+          description: Database unreachable
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+
+  /api/v1/auth/register:
+    post:
+      tags: [auth]
+      summary: Create an account and sign in
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RegisterRequest" }
+            example:
+              full_name: Asha Rao
+              email: asha@example.com
+              password: secret123
+      responses:
+        "201":
+          description: Account created; token issued
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TokenPair" }
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "409":
+          description: An account with this email already exists
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                error:
+                  code: conflict
+                  message: An account with this email already exists
+
+  /api/v1/auth/login:
+    post:
+      tags: [auth]
+      summary: Sign in with email and password
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LoginRequest" }
+            example:
+              email: asha@example.com
+              password: secret123
+      responses:
+        "200":
+          description: Signed in; token issued
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TokenPair" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/auth/me:
+    get:
+      tags: [auth]
+      summary: Current user
+      responses:
+        "200":
+          description: The authenticated user
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/meta:
+    get:
+      tags: [interviews]
+      summary: Interview configuration data
+      description: Categories, difficulties and capabilities currently
+        offered by the ML engine. Use it to configure the client UI.
+      responses:
+        "200":
+          description: Metadata
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Meta" }
+              example:
+                categories: [Python, SQL, OOP]
+                difficulties: [easy, medium, hard]
+                questions_per_interview: 5
+                stt_available: false
+                evaluator: keyword
+        "502":
+          description: ML engine unreachable
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                error:
+                  code: ml_engine_error
+                  message: Could not load interview metadata. Is the ML engine running?
+
+  /api/v1/interviews:
+    post:
+      tags: [interviews]
+      summary: Start an interview
+      description: The ML engine selects five questions (chosen difficulty
+        first, ordered easy to hard); the backend persists them and returns
+        the initial state.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InterviewCreateRequest" }
+            example:
+              category: Python
+              difficulty: easy
+      responses:
+        "201":
+          description: Interview created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InterviewState" }
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "502":
+          description: ML engine unreachable
+    get:
+      tags: [interviews]
+      summary: List the user's interviews (newest first)
+      responses:
+        "200":
+          description: Interview history
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/InterviewSummary" }
+
+  /api/v1/stats:
+    get:
+      tags: [interviews]
+      summary: Dashboard aggregates for the user
+      responses:
+        "200":
+          description: Aggregates over the user's interviews
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Stats" }
+
+  /api/v1/interviews/{id}:
+    get:
+      tags: [interviews]
+      summary: Interview progress and current question
+      parameters:
+        - $ref: "#/components/parameters/InterviewID"
+      responses:
+        "200":
+          description: Interview state; `current_question` is null once every
+            question is answered
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InterviewState" }
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /api/v1/interviews/{id}/answers:
+    post:
+      tags: [interviews]
+      summary: Submit the answer to the current question
+      description: |
+        Answers always apply to the interview's current (first unanswered)
+        question - there is no `question_id` to send; the server enforces the
+        order. When the fifth answer is submitted the interview is completed
+        and the report is generated in the same request.
+      parameters:
+        - $ref: "#/components/parameters/InterviewID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [answer_text]
+              properties:
+                answer_text:
+                  type: string
+                  minLength: 1
+                  maxLength: 5000
+                  description: The answer; whitespace is trimmed
+                  example: A list is mutable, while a tuple is immutable...
+      responses:
+        "200":
+          description: Answer recorded
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AnswerResult" }
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: The interview (or question) is already completed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                error:
+                  code: conflict
+                  message: This interview is already completed
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "502":
+          description: ML engine unreachable
+
+  /api/v1/interviews/{id}/answers/audio:
+    post:
+      tags: [interviews]
+      summary: Submit a recording for the current question
+      description: |
+        Multipart form with one `audio` file part (webm/mp4/...). The ML
+        engine transcribes it; the answer is evaluated on the transcript and
+        the recording is stored server-side with a generated filename. As with
+        typed answers, the server decides which question is current.
+      parameters:
+        - $ref: "#/components/parameters/InterviewID"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [audio]
+              properties:
+                audio:
+                  type: string
+                  format: binary
+                  description: The recording (10 MiB cap by default)
+      responses:
+        "200":
+          description: Recording transcribed and evaluated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AnswerResult" }
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          description: Recording too large
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "415":
+          description: Not an audio recording
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "501":
+          description: Speech-to-text is not enabled on this server; type the
+            answer instead. Nothing was stored or scored.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                error:
+                  code: not_implemented
+                  message: Speech-to-text is not enabled on this server, so audio answers cannot be evaluated. Please type your answer instead.
+        "502":
+          description: ML engine unreachable or transcription failed
+
+  /api/v1/interviews/{id}/report:
+    get:
+      tags: [interviews]
+      summary: Full report for a completed interview
+      parameters:
+        - $ref: "#/components/parameters/InterviewID"
+      responses:
+        "200":
+          description: Report with per-question evaluations
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Report" }
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Interview not completed yet
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                error:
+                  code: conflict
+                  message: Interview is not completed yet
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    InterviewID:
+      name: id
+      in: path
+      required: true
+      description: Interview id
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+
+  responses:
+    Unauthorized:
+      description: Missing or invalid bearer token
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example:
+            error:
+              code: unauthorized
+              message: Not authenticated
+    NotFound:
+      description: Interview does not exist (or belongs to another user)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example:
+            error:
+              code: not_found
+              message: Interview not found
+    Conflict:
+      description: The request conflicts with interview state
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    ValidationError:
+      description: Request validation failed; `details` lists per-field errors
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example:
+            error:
+              code: validation_error
+              message: Please fix the highlighted fields
+              details:
+                - field: email
+                  message: Enter a valid email address
+    BadRequest:
+      description: Malformed request (bad JSON, invalid id, ...)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example:
+            error:
+              code: bad_request
+              message: Invalid interview id
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              description: Stable machine-readable code
+              enum:
+                - validation_error
+                - unauthorized
+                - not_found
+                - conflict
+                - unsupported_media_type
+                - payload_too_large
+                - not_implemented
+                - ml_engine_error
+                - bad_request
+                - internal_error
+            message:
+              type: string
+              description: Human-readable, safe to display
+            details:
+              type: array
+              description: Per-field validation errors
+              items:
+                type: object
+                properties:
+                  field:
+                    type: string
+                  message:
+                    type: string
+
+    Health:
+      type: object
+      required: [status, version, database, ml_engine]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        version:
+          type: string
+        database:
+          type: string
+          enum: [ok, unreachable]
+        ml_engine:
+          type: string
+          enum: [ok, unreachable]
+
+    User:
+      type: object
+      required: [id, full_name, email]
+      properties:
+        id:
+          type: integer
+          format: int64
+        full_name:
+          type: string
+        email:
+          type: string
+          format: email
+
+    RegisterRequest:
+      type: object
+      required: [full_name, email, password]
+      properties:
+        full_name:
+          type: string
+          minLength: 2
+          maxLength: 100
+        email:
+          type: string
+          maxLength: 254
+        password:
+          type: string
+          minLength: 8
+          maxLength: 72
+          description: At least one letter and one number
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+
+    TokenPair:
+      type: object
+      required: [access_token, token_type, user]
+      properties:
+        access_token:
+          type: string
+        token_type:
+          type: string
+          enum: [bearer]
+        user:
+          $ref: "#/components/schemas/User"
+
+    Meta:
+      type: object
+      required: [categories, difficulties, questions_per_interview, stt_available, evaluator]
+      properties:
+        categories:
+          type: array
+          items: { type: string }
+        difficulties:
+          type: array
+          items: { type: string }
+        questions_per_interview:
+          type: integer
+        stt_available:
+          type: boolean
+        evaluator:
+          type: string
+
+    InterviewCreateRequest:
+      type: object
+      required: [category, difficulty]
+      properties:
+        category:
+          type: string
+          description: One of `GET /api/v1/meta` categories
+          example: Python
+        difficulty:
+          type: string
+          enum: [easy, medium, hard]
+
+    CurrentQuestion:
+      type: object
+      required: [id, order, text]
+      properties:
+        id:
+          type: integer
+          format: int64
+        order:
+          type: integer
+          example: 1
+        text:
+          type: string
+          example: What is the difference between a list and a tuple in Python?
+
+    InterviewState:
+      type: object
+      required: [id, category, difficulty, status, total_questions, answered, current_question]
+      properties:
+        id:
+          type: integer
+          format: int64
+        category:
+          type: string
+        difficulty:
+          type: string
+        status:
+          type: string
+          enum: [in_progress, completed]
+        total_questions:
+          type: integer
+          example: 5
+        answered:
+          type: integer
+        current_question:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/CurrentQuestion"
+
+    InterviewSummary:
+      type: object
+      required: [id, category, difficulty, status, overall_score, classification, answered, total_questions, created_at, completed_at]
+      properties:
+        id:
+          type: integer
+          format: int64
+        category:
+          type: string
+        difficulty:
+          type: string
+        status:
+          type: string
+          enum: [in_progress, completed]
+        overall_score:
+          type: integer
+          nullable: true
+          description: null until completed
+        classification:
+          type: string
+          nullable: true
+          enum: [Excellent, Good, Average, Needs Improvement, null]
+        answered:
+          type: integer
+        total_questions:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    AnswerResult:
+      type: object
+      required: [completed, state]
+      properties:
+        completed:
+          type: boolean
+          description: true when this was the final answer
+        state:
+          $ref: "#/components/schemas/InterviewState"
+        transcript:
+          type: string
+          description: Returned for audio answers only
+
+    Evaluation:
+      type: object
+      required: [score, verdict, breakdown, matched_concepts, missing_concepts, feedback, evaluator]
+      properties:
+        score:
+          type: integer
+          minimum: 0
+          maximum: 100
+        verdict:
+          type: string
+          enum: [Correct, Partially correct, Incorrect]
+        breakdown:
+          type: object
+          description: Dimension scores (0-100)
+          additionalProperties:
+            type: integer
+          example:
+            relevance: 80
+            keywords: 70
+            correctness: 70
+            completeness: 60
+            clarity: 80
+        matched_concepts:
+          type: array
+          items: { type: string }
+        missing_concepts:
+          type: array
+          items: { type: string }
+        feedback:
+          type: string
+        evaluator:
+          type: string
+          example: keyword
+
+    ReportQuestion:
+      type: object
+      required: [id, order, question, topic, difficulty, evaluation]
+      properties:
+        id:
+          type: integer
+          format: int64
+        order:
+          type: integer
+        question:
+          type: string
+        topic:
+          type: string
+        difficulty:
+          type: string
+        answer:
+          type: string
+          nullable: true
+          description: The submitted answer (transcript for audio)
+        answer_mode:
+          type: string
+          nullable: true
+          enum: [text, audio, null]
+        score:
+          type: integer
+          nullable: true
+        evaluation:
+          $ref: "#/components/schemas/Evaluation"
+
+    ReportBody:
+      type: object
+      required: [overall_score, classification, dimension_averages, strengths, weaknesses, missing_concepts, suggestions, recommended_topics, personalised_feedback, evaluator]
+      properties:
+        overall_score:
+          type: integer
+        classification:
+          type: string
+          enum: [Excellent, Good, Average, Needs Improvement]
+        dimension_averages:
+          type: object
+          additionalProperties:
+            type: integer
+        strengths:
+          type: array
+          items: { type: string }
+        weaknesses:
+          type: array
+          items: { type: string }
+        missing_concepts:
+          type: array
+          items:
+            type: object
+            properties:
+              concept: { type: string }
+              topic: { type: string }
+        suggestions:
+          type: array
+          items: { type: string }
+        recommended_topics:
+          type: array
+          items: { type: string }
+        personalised_feedback:
+          type: string
+        evaluator:
+          type: string
+
+    Report:
+      allOf:
+        - $ref: "#/components/schemas/InterviewSummary"
+        - type: object
+          required: [report, questions]
+          properties:
+            report:
+              $ref: "#/components/schemas/ReportBody"
+            questions:
+              type: array
+              items: { $ref: "#/components/schemas/ReportQuestion" }
+
+    Stats:
+      type: object
+      required: [completed, in_progress, average_score, best_score]
+      properties:
+        completed:
+          type: integer
+        in_progress:
+          type: integer
+        average_score:
+          type: integer
+          nullable: true
+          description: Mean score of completed interviews; null if none
+        best_score:
+          type: integer
+          nullable: true
