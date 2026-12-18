@@ -1,0 +1,362 @@
+openapi: 3.0.3
+
+# MockMATE ML engine - internal service API (FastAPI, ml_engine/).
+#
+# The Go backend is the only intended consumer. Endpoints are versioned under
+# /v1. Errors use FastAPI's default shape ({"detail": "..."}); status codes
+# carry the meaning and are mapped by the backend into its public error
+# envelope (see api/openapi.yaml).
+info:
+  title: MockMATE ML Engine
+  version: 1.0.0
+  description: |
+    Owns everything "ML": the question bank, answer evaluation, report
+    building and (optional) speech-to-text. Isolated so the implementation can
+    evolve - LLM judge, embedding matching, hosted STT - without the Go
+    backend changing at all.
+
+    Extension recipes:
+      * Better evaluation: add a `BaseEvaluator` subclass in
+        `app/core/evaluator.py`, register it, set `EVALUATOR=<name>`.
+      * Speech-to-text: `pip install faster-whisper`; `stt_available`
+        flips to true and audio answers start working end to end.
+
+servers:
+  - url: http://localhost:8000
+    description: Local development
+
+tags:
+  - name: service
+    description: Liveness and capabilities
+  - name: interview
+    description: Question selection, evaluation, reporting, transcription
+
+paths:
+  /healthz:
+    get:
+      tags: [service]
+      summary: Liveness and capability summary
+      responses:
+        "200":
+          description: Engine is up
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+              example:
+                status: ok
+                evaluator: keyword
+                stt_available: false
+
+  /v1/meta:
+    get:
+      tags: [service]
+      summary: Question bank capabilities
+      responses:
+        "200":
+          description: Categories, difficulties and feature flags
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Meta" }
+              example:
+                categories: [Python, SQL, OOP]
+                difficulties: [easy, medium, hard]
+                questions_per_interview: 5
+                stt_available: false
+                evaluator: keyword
+
+  /v1/questions/select:
+    post:
+      tags: [interview]
+      summary: Pick questions for a new interview
+      description: Returns `n` distinct questions - chosen difficulty first,
+        topped up from neighbouring levels, ordered easy to hard.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/QuestionSelectRequest" }
+            example:
+              category: Python
+              difficulty: easy
+      responses:
+        "200":
+          description: Selected questions (order 1..n)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/QuestionSelectResponse" }
+        "422":
+          description: Unknown category or difficulty
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DetailError" }
+              example:
+                detail: Unknown category or difficulty
+
+  /v1/evaluate:
+    post:
+      tags: [interview]
+      summary: Score one answer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EvaluateRequest" }
+            example:
+              question: What is the difference between a list and a tuple in Python?
+              concepts: ["list", "tuple", "mutable|mutability|modify"]
+              difficulty: easy
+              topic: Lists vs tuples
+              answer: A list is mutable while a tuple is immutable...
+      responses:
+        "200":
+          description: Evaluation result
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Evaluation" }
+        "422":
+          description: Invalid request body
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DetailError" }
+
+  /v1/report:
+    post:
+      tags: [interview]
+      summary: Build the final interview report
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReportRequest" }
+            example:
+              category: Python
+              difficulty: easy
+              evaluator: keyword
+              items:
+                - topic: Lists vs tuples
+                  score: 90
+                  breakdown: { relevance: 80, keywords: 70, correctness: 70, completeness: 60, clarity: 80 }
+                  missing_concepts: []
+                  verdict: Correct
+      responses:
+        "200":
+          description: The scored report
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Report" }
+
+  /v1/transcribe:
+    post:
+      tags: [interview]
+      summary: Transcribe an audio answer
+      description: Honest about capability - returns 501 when no
+        speech-to-text engine is installed (the caller should tell the user
+        to type the answer). Nothing is persisted by the engine.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [audio]
+              properties:
+                audio:
+                  type: string
+                  format: binary
+      responses:
+        "200":
+          description: Transcript
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  transcript: { type: string }
+        "415":
+          description: Not an audio recording
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DetailError" }
+        "422":
+          description: Empty recording or no speech detected
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DetailError" }
+        "501":
+          description: Speech-to-text not installed on the engine
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DetailError" }
+              example:
+                detail: No speech-to-text engine is installed on the ML engine, so audio answers cannot be evaluated.
+        "502":
+          description: Transcription backend failed
+
+components:
+  schemas:
+    Health:
+      type: object
+      required: [status, evaluator, stt_available]
+      properties:
+        status: { type: string }
+        evaluator: { type: string }
+        stt_available: { type: boolean }
+
+    Meta:
+      type: object
+      required: [categories, difficulties, questions_per_interview, stt_available, evaluator]
+      properties:
+        categories:
+          type: array
+          items: { type: string }
+        difficulties:
+          type: array
+          items: { type: string }
+        questions_per_interview: { type: integer }
+        stt_available: { type: boolean }
+        evaluator: { type: string }
+
+    QuestionSelectRequest:
+      type: object
+      required: [category, difficulty]
+      properties:
+        category: { type: string }
+        difficulty:
+          type: string
+          enum: [easy, medium, hard]
+        n:
+          type: integer
+          default: 5
+          minimum: 1
+          maximum: 20
+
+    QuestionSelectResponse:
+      type: object
+      required: [questions]
+      properties:
+        questions:
+          type: array
+          items: { $ref: "#/components/schemas/Question" }
+
+    Question:
+      type: object
+      required: [order, text, topic, difficulty, concepts]
+      properties:
+        order: { type: integer }
+        text: { type: string }
+        topic: { type: string }
+        difficulty: { type: string }
+        concepts:
+          type: array
+          items: { type: string }
+          description: Reference concepts ("alt1|alt2") - the caller persists
+            them and never exposes them to the client mid-interview.
+
+    EvaluateRequest:
+      type: object
+      required: [question, concepts, answer]
+      properties:
+        question: { type: string }
+        concepts:
+          type: array
+          items: { type: string }
+        difficulty:
+          type: string
+          default: medium
+        topic:
+          type: string
+          default: ""
+        answer: { type: string }
+
+    Evaluation:
+      type: object
+      required: [score, verdict, breakdown, matched_concepts, missing_concepts, feedback, evaluator]
+      properties:
+        score:
+          type: integer
+          minimum: 0
+          maximum: 100
+        verdict:
+          type: string
+          enum: [Correct, Partially correct, Incorrect]
+        breakdown:
+          type: object
+          additionalProperties: { type: integer }
+        matched_concepts:
+          type: array
+          items: { type: string }
+        missing_concepts:
+          type: array
+          items: { type: string }
+        feedback: { type: string }
+        evaluator: { type: string }
+
+    ReportRequest:
+      type: object
+      required: [category, difficulty, items]
+      properties:
+        category: { type: string }
+        difficulty: { type: string }
+        evaluator:
+          type: string
+          default: keyword
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ReportItem" }
+
+    ReportItem:
+      type: object
+      required: [topic, score, breakdown, missing_concepts, verdict]
+      properties:
+        topic: { type: string }
+        score: { type: integer }
+        breakdown:
+          type: object
+          additionalProperties: { type: integer }
+        missing_concepts:
+          type: array
+          items: { type: string }
+        verdict: { type: string }
+
+    Report:
+      type: object
+      required: [overall_score, classification, dimension_averages, strengths, weaknesses, missing_concepts, suggestions, recommended_topics, personalised_feedback, evaluator]
+      properties:
+        overall_score: { type: integer }
+        classification:
+          type: string
+          enum: [Excellent, Good, Average, Needs Improvement]
+        dimension_averages:
+          type: object
+          additionalProperties: { type: integer }
+        strengths:
+          type: array
+          items: { type: string }
+        weaknesses:
+          type: array
+          items: { type: string }
+        missing_concepts:
+          type: array
+          items:
+            type: object
+            properties:
+              concept: { type: string }
+              topic: { type: string }
+        suggestions:
+          type: array
+          items: { type: string }
+        recommended_topics:
+          type: array
+          items: { type: string }
+        personalised_feedback: { type: string }
+        evaluator: { type: string }
+
+    DetailError:
+      type: object
+      required: [detail]
+      properties:
+        detail:
+          description: FastAPI's default error shape
+          oneOf:
+            - type: string
+            - type: array

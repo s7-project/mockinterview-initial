@@ -6,3 +6,12 @@ backend/uploads/
 node_modules/
 dist/
 .pytest_cache/
+
+# Go
+backend/bin/
+backend/data/
+backend/uploads/
+
+# local artifacts
+*.log
+.DS_Store

@@ -44,12 +44,13 @@ export default function Interview() {
     try {
       let res;
       if (mode === "text") {
-        res = await api.post(`/interviews/${id}/answer`, { question_id: q.id, answer_text: text.trim() });
+        // v1 API: the answer always applies to the current question - the
+        // server enforces the order, no question_id needed.
+        res = await api.post(`/interviews/${id}/answers`, { answer_text: text.trim() });
       } else {
         const fd = new FormData();
-        fd.append("question_id", q.id);
         fd.append("audio", blob, blob.type.includes("mp4") ? "answer.m4a" : "answer.webm");
-        res = await api.post(`/interviews/${id}/answer/audio`, fd);
+        res = await api.post(`/interviews/${id}/answers/audio`, fd);
       }
       if (res.data.completed) return navigate(`/results/${id}`);
       setState(res.data.state);
