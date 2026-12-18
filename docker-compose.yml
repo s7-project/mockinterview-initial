@@ -1,0 +1,59 @@
+# MockMATE - full stack with SQLite (default).
+#
+#   docker compose up --build          -> http://localhost:5173
+#
+# PostgreSQL instead of SQLite:
+#   docker compose -f docker-compose.yml -f docker-compose.postgres.yml up --build
+#
+# The backend applies schema migrations automatically at startup.
+
+name: mockmate
+
+services:
+  ml_engine:
+    build: ./ml_engine
+    restart: unless-stopped
+    ports:
+      - "8000:8000"   # also reachable directly for local dev convenience
+    environment:
+      EVALUATOR: ${EVALUATOR:-keyword}
+      STT_PROVIDER: faster-whisper
+      WHISPER_MODEL: ${WHISPER_MODEL:-base}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2).status==200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    depends_on:
+      ml_engine:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-sqlite:////data/mockmate.db}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env (see .env.example)}
+      ACCESS_TOKEN_TTL_MINUTES: ${ACCESS_TOKEN_TTL_MINUTES:-120}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
+      ML_ENGINE_URL: http://ml_engine:8000
+      ML_TIMEOUT_SECONDS: ${ML_TIMEOUT_SECONDS:-120}
+      UPLOAD_DIR: /data/uploads
+      MAX_AUDIO_MB: ${MAX_AUDIO_MB:-10}
+    volumes:
+      - backend-data:/data
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "5173:80"
+    depends_on:
+      backend:
+        condition: service_started
+
+volumes:
+  backend-data:
