@@ -10,7 +10,7 @@ import random
 from functools import lru_cache
 from pathlib import Path
 
-DATA_FILE = Path(__file__).parent / "data" / "questions.json"
+DATA_FILE = Path(__file__).resolve().parent.parent / "data" / "questions.json"
 DIFFICULTIES = ["easy", "medium", "hard"]
 NUM_QUESTIONS = 5
 _NEIGHBOURS = {"easy": ["medium", "hard"], "medium": ["easy", "hard"], "hard": ["medium", "easy"]}

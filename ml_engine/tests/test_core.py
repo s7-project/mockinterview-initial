@@ -1,9 +1,10 @@
+"""Unit tests for the ML engine core (question bank, evaluator, report builder)."""
 import json
 import random
 
-from app.ml_engine import question_service as qs
-from app.ml_engine.evaluator import KeywordEvaluator, QuestionSpec
-from app.ml_engine.report import build_report, classify
+from app.core import question_service as qs
+from app.core.evaluator import KeywordEvaluator, QuestionSpec
+from app.core.report import build_report, classify
 
 EXPECTED_CATEGORIES = ["Python", "Java", "C", "C++", "SQL", "DBMS", "OOP",
                        "Data Structures and Algorithms", "General Technical"]
@@ -40,7 +41,6 @@ def test_select_rejects_unknown_input():
 
 
 def test_good_answer_beats_weak_and_offtopic():
-    q = spec(qs.select_questions("Python", "easy", rng=random.Random(0))[0])
     q = spec(next(x for x in json.load(qs.DATA_FILE.open())["Python"] if x["t"] == "Lists vs tuples"))
     ev = KeywordEvaluator()
     good = ev.evaluate(q, "A list is mutable so you can modify it after creation, while a tuple is immutable and "
