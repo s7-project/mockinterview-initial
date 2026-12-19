@@ -1,3 +1,4 @@
+
 package database
 
 import (
@@ -13,126 +14,192 @@ import (
 //go:embed migrations
 var migrationsFS embed.FS
 
-// Migrate applies the embedded SQL migrations for the given dialect
-// ("sqlite" or "postgres") and records each applied file in the
-// schema_migrations table. Migrations run at startup, exactly once, in
-// filename order - so a freshly cloned repo boots with a ready schema and
-// `git pull && make backend` is the whole upgrade procedure.
-//
-// Add a migration by creating the next numbered file in BOTH
-// migrations/sqlite/ and migrations/postgres/. Keep dialect files equivalent:
-// they must produce the same logical schema. Statements are split on ";"
-// (none of our SQL puts ";" inside string literals) so the same runner works
-// with both the SQLite and the PostgreSQL drivers.
+// Migrate applies embedded SQL migrations for the given dialect.
+// Supported dialects: sqlite and postgres.
 func Migrate(db *sql.DB, dialect string) error {
 	if dialect != "sqlite" && dialect != "postgres" {
 		return fmt.Errorf("migrations: unknown dialect %q", dialect)
 	}
 
-	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
-                name       TEXT PRIMARY KEY,
-                applied_at TEXT NOT NULL
-        )`); err != nil {
+	// Create migration bookkeeping table.
+	_, err := db.Exec(`
+		CREATE TABLE IF NOT EXISTS schema_migrations (
+			name       TEXT PRIMARY KEY,
+			applied_at TEXT NOT NULL
+		)
+	`)
+	if err != nil {
 		return fmt.Errorf("migrations: create bookkeeping table: %w", err)
 	}
 
 	dir := "migrations/" + dialect
+
 	entries, err := migrationsFS.ReadDir(dir)
 	if err != nil {
 		return fmt.Errorf("migrations: read %s: %w", dir, err)
 	}
-	names := make([]string, 0, len(entries))
-	for _, e := range entries {
-		if !e.IsDir() && strings.HasSuffix(e.Name(), ".sql") {
-			names = append(names, e.Name())
+
+	// Collect migration filenames.
+	var names []string
+
+	for _, entry := range entries {
+		if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".sql") {
+			names = append(names, entry.Name())
 		}
 	}
+
 	sort.Strings(names)
 
+	// Apply migrations in filename order.
 	for _, name := range names {
-		applied, err := isApplied(db, name)
+		applied, err := isApplied(db, name, dialect)
 		if err != nil {
 			return err
 		}
+
 		if applied {
 			continue
 		}
+
 		content, err := fs.ReadFile(migrationsFS, dir+"/"+name)
 		if err != nil {
 			return fmt.Errorf("migrations: read %s: %w", name, err)
 		}
-		if err := apply(db, name, string(content)); err != nil {
+
+		if err := apply(db, name, string(content), dialect); err != nil {
 			return err
 		}
 	}
+
 	return nil
 }
 
-func isApplied(db *sql.DB, name string) (bool, error) {
+// placeholder returns the correct SQL placeholder for each database.
+func placeholder(dialect string, index int) string {
+	if dialect == "postgres" {
+		return fmt.Sprintf("$%d", index)
+	}
+
+	return "?"
+}
+
+// isApplied checks whether a migration has already been executed.
+func isApplied(db *sql.DB, name, dialect string) (bool, error) {
+	query := `SELECT 1 FROM schema_migrations WHERE name = ` +
+		placeholder(dialect, 1)
+
 	var one int
-	err := db.QueryRow(`SELECT 1 FROM schema_migrations WHERE name = ?`, name).Scan(&one)
+
+	err := db.QueryRow(query, name).Scan(&one)
+
 	switch {
 	case err == sql.ErrNoRows:
 		return false, nil
+
 	case err != nil:
-		return false, fmt.Errorf("migrations: check %s: %w", name, err)
+		return false, fmt.Errorf(
+			"migrations: check %s: %w",
+			name,
+			err,
+		)
+
 	default:
 		return true, nil
 	}
 }
 
-func apply(db *sql.DB, name, script string) error {
+// apply executes one migration inside a transaction.
+func apply(db *sql.DB, name, script, dialect string) error {
 	tx, err := db.Begin()
 	if err != nil {
 		return fmt.Errorf("migrations: begin %s: %w", name, err)
 	}
+
 	defer tx.Rollback()
 
-	for _, stmt := range splitSQL(script) {
+	statements := splitSQL(script)
+
+	for i, stmt := range statements {
 		if _, err := tx.Exec(stmt); err != nil {
-			return fmt.Errorf("migrations: %s: %q: %w", name, firstLine(stmt), err)
+			return fmt.Errorf(
+				"migrations: %s: statement %d [%q]: %w",
+				name,
+				i+1,
+				firstLine(stmt),
+				err,
+			)
 		}
 	}
-	if _, err := tx.Exec(`INSERT INTO schema_migrations (name, applied_at) VALUES (?, ?)`,
-		name, time.Now().UTC().Format(time.RFC3339)); err != nil {
+
+	query := `INSERT INTO schema_migrations (name, applied_at)
+		VALUES (` + placeholder(dialect, 1) + `, ` +
+		placeholder(dialect, 2) + `)`
+
+	_, err = tx.Exec(
+		query,
+		name,
+		time.Now().UTC().Format(time.RFC3339),
+	)
+
+	if err != nil {
 		return fmt.Errorf("migrations: record %s: %w", name, err)
 	}
-	return tx.Commit()
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("migrations: commit %s: %w", name, err)
+	}
+
+	return nil
 }
 
-// splitSQL breaks a migration file into individual statements and strips
-// full-line comments.
+// splitSQL separates SQL statements using semicolons.
+// Assumes semicolons do not occur inside SQL strings or comments.
 func splitSQL(script string) []string {
 	var (
-		stmts []string
-		cur   []string
+		statements []string
+		current    strings.Builder
 	)
 	for line := range strings.SplitSeq(script, "\n") {
 		trimmed := strings.TrimSpace(line)
+
+		// Ignore full-line SQL comments.
 		if strings.HasPrefix(trimmed, "--") {
 			continue
 		}
-		cur = append(cur, line)
+
+		current.WriteString(line)
+		current.WriteByte('\n')
+
+		// A semicolon at the end of a line terminates a statement.
 		if strings.HasSuffix(trimmed, ";") {
-			stmt := strings.TrimSpace(strings.TrimSuffix(strings.Join(cur, "\n"), ";"))
+			stmt := strings.TrimSpace(current.String())
+			stmt = strings.TrimSuffix(stmt, ";")
+
 			if stmt != "" {
-				stmts = append(stmts, stmt)
+				statements = append(statements, stmt)
 			}
-			cur = nil
+
+			current.Reset()
 		}
 	}
-	if rest := strings.TrimSpace(strings.Join(cur, "\n")); rest != "" {
-		stmts = append(stmts, rest)
+
+	// Include any remaining SQL.
+	if rest := strings.TrimSpace(current.String()); rest != "" {
+		statements = append(statements, rest)
 	}
-	return stmts
+
+	return statements
 }
 
+// firstLine returns a shortened SQL statement for error messages.
 func firstLine(stmt string) string {
 	if i := strings.IndexByte(stmt, '\n'); i > 0 {
 		stmt = stmt[:i]
 	}
-	if len(stmt) > 60 {
-		stmt = stmt[:60] + "..."
+
+	if len(stmt) > 80 {
+		stmt = stmt[:80] + "..."
 	}
+
 	return stmt
 }
