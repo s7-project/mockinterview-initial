@@ -29,8 +29,7 @@ func newErr(kind ErrorKind, message string) *Error { return &Error{Kind: kind, M
 
 // AsError extracts an *Error from err, reporting ok=false for anything else.
 func AsError(err error) (*Error, bool) {
-	var e *Error
-	if errors.As(err, &e) {
+	if e, ok := errors.AsType[*Error](err); ok {
 		return e, true
 	}
 	return nil, false

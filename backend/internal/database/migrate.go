@@ -159,8 +159,7 @@ func splitSQL(script string) []string {
 		statements []string
 		current    strings.Builder
 	)
-
-	for _, line := range strings.Split(script, "\n") {
+	for line := range strings.SplitSeq(script, "\n") {
 		trimmed := strings.TrimSpace(line)
 
 		// Ignore full-line SQL comments.
