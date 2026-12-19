@@ -107,7 +107,7 @@ func splitSQL(script string) []string {
 		stmts []string
 		cur   []string
 	)
-	for _, line := range strings.Split(script, "\n") {
+	for line := range strings.SplitSeq(script, "\n") {
 		trimmed := strings.TrimSpace(line)
 		if strings.HasPrefix(trimmed, "--") {
 			continue

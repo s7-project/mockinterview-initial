@@ -334,8 +334,7 @@ func (s *InterviewService) storeRecording(interviewID, questionID int64, data []
 // failures ("unreachable") are logged with the cause, engine-side errors with
 // the response snippet, so operators can tell them apart.
 func (s *InterviewService) wrapMLError(err error, message string) *Error {
-	var apiErr *mlengine.APIError
-	if errors.As(err, &apiErr) {
+	if apiErr, ok := errors.AsType[*mlengine.APIError](err); ok {
 		s.logger.Error("ml engine call failed", "status", apiErr.Status, "method", apiErr.Method,
 			"path", apiErr.Path, "body", apiErr.Body)
 		return newErr(KindMLEngine, message)
